@@ -71,60 +71,95 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
     if (!audioFile) return
 
     setUploadStep("uploading")
+    setUploadProgress(10)
 
-    const user = (await supabase.auth.getUser()).data.user
-    if (!user) {
-      // eslint-disable-next-line no-alert
-      alert("Please sign in to upload")
-      setUploadStep("details")
-      return
-    }
-
-    const audioPath = `audio/${user.id}/${Date.now()}-${audioFile.name}`
-    const { data: audioUpload, error: audioErr } = await supabase.storage
-      .from("muzeek")
-      .upload(audioPath, audioFile)
-    if (audioErr) {
-      // eslint-disable-next-line no-alert
-      alert(audioErr.message)
-      setUploadStep("details")
-      return
-    }
-    const { data: audioPublic } = supabase.storage.from("muzeek").getPublicUrl(audioUpload.path)
-
-    let coverPublicUrl: string | undefined
-    if (coverFile) {
-      const coverPath = `covers/${user.id}/${Date.now()}-${coverFile.name}`
-      const { data: coverUpload, error: coverErr } = await supabase.storage
-        .from("muzeek")
-        .upload(coverPath, coverFile)
-      if (!coverErr && coverUpload) {
-        const { data: coverPublic } = supabase.storage.from("muzeek").getPublicUrl(coverUpload.path)
-        coverPublicUrl = coverPublic.publicUrl
+    try {
+      // Get current session instead of just the user
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      
+      if (sessionError) {
+        console.error("Session error:", sessionError)
+        alert("Authentication error. Please sign in again.")
+        setUploadStep("details")
+        return
       }
-    }
 
-    const { data: inserted, error: insertErr } = await supabase
-      .from("tracks")
-      .insert({
-        artist_id: user.id,
-        title: trackDetails.title,
-        description: trackDetails.description,
-        genre: trackDetails.genre,
-        audio_url: audioPublic.publicUrl,
-        cover_url: coverPublicUrl,
-      })
-      .select()
-      .single()
-    if (insertErr) {
-      // eslint-disable-next-line no-alert
-      alert(insertErr.message)
+      const user = sessionData.session?.user
+      if (!user) {
+        alert("Please sign in to upload music")
+        setUploadStep("details")
+        return
+      }
+
+      console.log("Authenticated user for upload:", user)
+      setUploadProgress(20)
+
+      // Upload audio file
+      const audioPath = `audio/${user.id}/${Date.now()}-${audioFile.name}`
+      const { data: audioUpload, error: audioErr } = await supabase.storage
+        .from("muzeeek") // changed from "muzeek" to "muzeeek"
+        .upload(audioPath, audioFile)
+      
+      if (audioErr) {
+        console.log("Audio upload error:", audioErr)
+        alert(`Audio upload failed: ${audioErr.message}`)
+        setUploadStep("details")
+        return
+      }
+
+      setUploadProgress(50)
+
+      const { data: audioPublic } = supabase.storage.from("muzeeek").getPublicUrl(audioUpload.path) // changed
+
+      let coverPublicUrl: string | undefined
+      if (coverFile) {
+        setUploadProgress(60)
+        const coverPath = `covers/${user.id}/${Date.now()}-${coverFile.name}`
+        const { data: coverUpload, error: coverErr } = await supabase.storage
+          .from("muzeeek") 
+          .upload(coverPath, coverFile)
+        
+        if (coverErr) {
+          console.error("Cover upload error:", coverErr)
+          // Continue without cover if cover upload fails
+        } else if (coverUpload) {
+          const { data: coverPublic } = supabase.storage.from("muzeeek").getPublicUrl(coverUpload.path) // changed
+          coverPublicUrl = coverPublic.publicUrl
+        }
+      }
+
+      setUploadProgress(80)
+
+      // Insert track record
+      const { data: inserted, error: insertErr } = await supabase
+        .from("tracks")
+        .insert({
+          artist_id: user.id,
+          title: trackDetails.title,
+          description: trackDetails.description,
+          genre: trackDetails.genre,
+          audio_url: audioPublic.publicUrl,
+          cover_url: coverPublicUrl,
+        })
+        .select()
+        .single()
+
+      if (insertErr) {
+        console.error("Database insert error:", insertErr)
+        alert(`Failed to save track: ${insertErr.message}`)
+        setUploadStep("details")
+        return
+      }
+
+      setUploadProgress(100)
+      setUploadStep("complete")
+      onUploadComplete?.({ ...inserted, duration: 0, artist: user.email || "" })
+
+    } catch (error) {
+      console.error("Upload error:", error)
+      alert("An unexpected error occurred during upload")
       setUploadStep("details")
-      return
     }
-
-    setUploadStep("complete")
-    onUploadComplete?.({ ...inserted, duration: 0, artist: user.email || "" })
   }
 
   const resetUpload = () => {

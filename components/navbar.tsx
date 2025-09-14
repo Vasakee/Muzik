@@ -1,13 +1,40 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Music, Menu, X } from "lucide-react"
+import { supabase } from "@/lib/supabaseClient"
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  type SupabaseUser = {
+    id: string
+    email: string | null
+    user_metadata?: { [key: string]: any }
+    [key: string]: any
+  }
+  const [user, setUser] = useState<SupabaseUser | null>(null)
+
+  useEffect(() => {
+    const getUser = async () => {
+      const { data } = await supabase.auth.getUser()
+      setUser(
+        data?.user
+          ? {
+              ...data.user,
+              email: data.user.email ?? null,
+            }
+          : null
+      )
+    }
+    getUser()
+    const { data: listener } = supabase.auth.onAuthStateChange(() => getUser())
+    return () => {
+      listener?.subscription.unsubscribe()
+    }
+  }, [])
 
   return (
     <nav className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
@@ -40,12 +67,20 @@ export function Navbar() {
           {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-4">
             <ModeToggle />
-            <Button variant="ghost" asChild>
-              <Link href="/login">Login</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/signup">Sign Up</Link>
-            </Button>
+            {user ? (
+              <span className="text-sm text-muted-foreground">
+                Welcome, {user.user_metadata?.name || user.email}!
+              </span>
+            ) : (
+              <>
+                <Button variant="ghost" asChild>
+                  <Link href="/login">Login</Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/signup">Sign Up</Link>
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -90,12 +125,20 @@ export function Navbar() {
                 Pricing
               </Link>
               <div className="flex gap-2 pt-2">
-                <Button variant="ghost" asChild className="flex-1">
-                  <Link href="/login">Login</Link>
-                </Button>
-                <Button asChild className="flex-1">
-                  <Link href="/signup">Sign Up</Link>
-                </Button>
+                {user ? (
+                  <span className="text-sm text-muted-foreground">
+                    Welcome, {user.user_metadata?.name || user.email}!
+                  </span>
+                ) : (
+                  <>
+                    <Button variant="ghost" asChild className="flex-1">
+                      <Link href="/login">Login</Link>
+                    </Button>
+                    <Button asChild className="flex-1">
+                      <Link href="/signup">Sign Up</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>

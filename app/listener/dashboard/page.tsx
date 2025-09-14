@@ -14,8 +14,19 @@ import { Badge } from "@/components/ui/badge"
 import { Play, Heart, Clock, TrendingUp, Search, Settings, Plus, Shuffle, Music, Users, Headphones } from "lucide-react"
 import Link from "next/link"
 
-// Mock data
-const recentTracks = [
+// Define the Track interface to match the expected type
+interface Track {
+  id: string
+  title: string
+  artist: string
+  duration: number
+  audioUrl: string
+  plays?: number // Make plays optional to match the expected Track type
+  uploadedAt: string
+}
+
+// Mock data with proper typing
+const recentTracks: Track[] = [
   {
     id: "1",
     title: "Midnight Dreams",
@@ -60,10 +71,10 @@ const followedArtists = [
 ]
 
 export default function ListenerDashboard() {
-  const [currentTrack, setCurrentTrack] = useState<(typeof recentTracks)[0] | null>(null)
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
 
-  const handleTrackSelect = (track: (typeof recentTracks)[0]) => {
+  const handleTrackSelect = (track: Track) => {
     setCurrentTrack(track)
     setIsPlaying(true)
   }

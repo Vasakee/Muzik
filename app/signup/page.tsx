@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
-import { useSearchParams } from "next/navigation"
+import { useSearchParams, useRouter  } from "next/navigation"
 import { useAccount, useConnect } from "wagmi" // For wallet address
 import { Navbar } from "@/components/navbar"
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,7 @@ type SignupStep = "form" | "wallet" | "success"
 
 export default function SignUpPage() {
   const searchParams = useSearchParams()
+  const router = useRouter()
   const { address, isConnected } = useAccount()
   const { connect, connectors } = useConnect()
   
@@ -30,7 +31,7 @@ export default function SignUpPage() {
     confirmPassword: "",
   })
   const [error, setError] = useState<string | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [authUser, setAuthUser] = useState<any>(null)
 
   useEffect(() => {
     const type = searchParams.get("type")
@@ -41,10 +42,10 @@ export default function SignUpPage() {
 
   // Handle wallet connection after successful signup
   useEffect(() => {
-    if (currentStep === "wallet" && isConnected && address && userId) {
+    if (currentStep === "wallet" && isConnected && address && authUser) {
       handleWalletConnected()
     }
-  }, [isConnected, address, currentStep, userId])
+  }, [isConnected, address, currentStep, authUser])
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -61,6 +62,7 @@ export default function SignUpPage() {
         password: formData.password,
         options: {
           data: { display_name: formData.name, user_type: userType },
+          emailRedirectTo: undefined, // Prevent email confirmation redirect
         },
       })
 
@@ -70,7 +72,18 @@ export default function SignUpPage() {
       }
 
       if (data.user) {
-        setUserId(data.user.id)
+        // Check if email confirmation is required
+        if (!data.session) {
+          // Email confirmation required - show message and redirect to login
+          setError("Please check your email and confirm your account, then sign in to continue.")
+          setTimeout(() => {
+            router.push('/login')
+          }, 3000)
+          return
+        }
+
+        // Session is available immediately (no email confirmation required)
+        setAuthUser(data.user)
         setCurrentStep("wallet")
       }
     } catch (err) {
@@ -80,14 +93,17 @@ export default function SignUpPage() {
   }
 
   const handleWalletConnected = async () => {
-    if (!userId || !address) return
+    if (!authUser || !address) return
 
     try {
+      console.log("Authenticated user:", authUser)
+      console.log("Wallet address:", address)
+
       // Create or update profile with wallet address
-      const { error: profileError } = await supabase
+      const { data, error: profileError } = await supabase
         .from("profiles")
         .upsert({
-          id: userId, // This will be the auth.uid()
+          id: authUser.id,
           wallet_address: address,
           user_type: userType,
           display_name: formData.name,
@@ -95,7 +111,10 @@ export default function SignUpPage() {
           onConflict: 'id'
         })
 
+      console.log("Profile upsert result:", data)
+
       if (profileError) {
+        console.error("Profile error details:", profileError)
         throw profileError
       }
 
@@ -305,25 +324,35 @@ export default function SignUpPage() {
         </div>
 
         <div className="space-y-3">
-          {userType === "artist" ? (
-            <>
-              <Button asChild className="w-full">
-                <Link href="/artist/dashboard">Go to Artist Dashboard</Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/">Browse Platform</Link>
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button asChild className="w-full">
-                <Link href="/">Start Listening</Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/subscription">Manage Subscription</Link>
-              </Button>
-            </>
-          )}
+          <p className="text-sm text-green-600 mb-4">
+            🎉 Welcome to Muzeek! Your account has been created successfully.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            You'll be redirected to your {userType === "artist" ? "artist" : "listener"} dashboard in a moment...
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <Button 
+            onClick={() => {
+              if (userType === "artist") {
+                router.push("/artist/dashboard")
+              } else {
+                router.push("/listener/dashboard")
+              }
+            }}
+            className="w-full"
+          >
+            Go to {userType === "artist" ? "Artist" : "Listener"} Dashboard →
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="w-full"
+            onClick={() => router.push("/")}
+          >
+            Explore Platform
+          </Button>
         </div>
       </CardContent>
     </Card>
