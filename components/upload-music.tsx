@@ -67,6 +67,11 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
     multiple: false,
   })
 
+  const resetToDetails = () => {
+    setUploadStep("details")
+    setUploadProgress(0)
+  }
+
   const handleUpload = async () => {
     if (!audioFile) return
 
@@ -80,14 +85,14 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
       if (sessionError) {
         console.error("Session error:", sessionError)
         alert("Authentication error. Please sign in again.")
-        setUploadStep("details")
+        resetToDetails()
         return
       }
 
       const user = sessionData.session?.user
       if (!user) {
         alert("Please sign in to upload music")
-        setUploadStep("details")
+        resetToDetails()
         return
       }
 
@@ -97,33 +102,33 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
       // Upload audio file
       const audioPath = `audio/${user.id}/${Date.now()}-${audioFile.name}`
       const { data: audioUpload, error: audioErr } = await supabase.storage
-        .from("muzeeek") // changed from "muzeek" to "muzeeek"
+        .from("muzeek") // changed from "muzeek" to "muzeek"
         .upload(audioPath, audioFile)
       
       if (audioErr) {
         console.log("Audio upload error:", audioErr)
         alert(`Audio upload failed: ${audioErr.message}`)
-        setUploadStep("details")
+        resetToDetails()
         return
       }
 
       setUploadProgress(50)
 
-      const { data: audioPublic } = supabase.storage.from("muzeeek").getPublicUrl(audioUpload.path) // changed
+      const { data: audioPublic } = supabase.storage.from("muzeek").getPublicUrl(audioUpload.path) // changed
 
       let coverPublicUrl: string | undefined
       if (coverFile) {
         setUploadProgress(60)
         const coverPath = `covers/${user.id}/${Date.now()}-${coverFile.name}`
         const { data: coverUpload, error: coverErr } = await supabase.storage
-          .from("muzeeek") 
+          .from("muzeek") 
           .upload(coverPath, coverFile)
         
         if (coverErr) {
           console.error("Cover upload error:", coverErr)
           // Continue without cover if cover upload fails
         } else if (coverUpload) {
-          const { data: coverPublic } = supabase.storage.from("muzeeek").getPublicUrl(coverUpload.path) // changed
+          const { data: coverPublic } = supabase.storage.from("muzeek").getPublicUrl(coverUpload.path) // changed
           coverPublicUrl = coverPublic.publicUrl
         }
       }
@@ -147,7 +152,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
       if (insertErr) {
         console.error("Database insert error:", insertErr)
         alert(`Failed to save track: ${insertErr.message}`)
-        setUploadStep("details")
+        resetToDetails()
         return
       }
 
@@ -158,7 +163,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
     } catch (error) {
       console.error("Upload error:", error)
       alert("An unexpected error occurred during upload")
-      setUploadStep("details")
+      resetToDetails()
     }
   }
 
@@ -299,7 +304,10 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
           </div>
 
           <div className="flex gap-3">
-            <Button variant="outline" onClick={() => setUploadStep("select")}>
+            <Button
+              variant="outline"
+              onClick={resetUpload}
+            >
               Back
             </Button>
             <Button onClick={handleUpload} disabled={!trackDetails.title.trim()}>
