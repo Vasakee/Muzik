@@ -19,6 +19,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
   const [uploadStep, setUploadStep] = useState<"select" | "details" | "uploading" | "complete">("select")
   const [uploadProgress, setUploadProgress] = useState(0)
   const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [audioDuration, setAudioDuration] = useState(0)
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [trackDetails, setTrackDetails] = useState({
     title: "",
@@ -32,6 +33,15 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
     if (file && file.type.startsWith("audio/")) {
       setAudioFile(file)
       setTrackDetails((prev) => ({ ...prev, title: file.name.replace(/\.[^/.]+$/, "") }))
+
+      // Calculate audio duration
+      const audio = new Audio()
+      audio.src = URL.createObjectURL(file)
+      audio.onloadedmetadata = () => {
+        setAudioDuration(Math.round(audio.duration))
+        URL.revokeObjectURL(audio.src) // Clean up object URL
+      }
+
       setUploadStep("details")
     }
   }, [])
@@ -145,6 +155,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
           genre: trackDetails.genre,
           audio_url: audioPublic.publicUrl,
           cover_url: coverPublicUrl,
+          duration_seconds: audioDuration,
         })
         .select()
         .single()
@@ -158,7 +169,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
 
       setUploadProgress(100)
       setUploadStep("complete")
-      onUploadComplete?.({ ...inserted, duration: 0, artist: user.email || "" })
+      onUploadComplete?.({ ...inserted, artist: { display_name: user.email || "" } })
 
     } catch (error) {
       console.error("Upload error:", error)
@@ -170,6 +181,7 @@ export function UploadMusic({ onUploadComplete }: UploadMusicProps) {
   const resetUpload = () => {
     setUploadStep("select")
     setUploadProgress(0)
+    setAudioDuration(0)
     setAudioFile(null)
     setCoverFile(null)
     setTrackDetails({ title: "", description: "", genre: "", tags: "" })

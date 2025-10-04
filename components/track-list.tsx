@@ -4,18 +4,18 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Play, Pause, Heart, MoreHorizontal } from "lucide-react"
 
-interface Track {
+export interface Track {
   id: string
   title: string
-  artist: string
-  duration: number
-  audioUrl: string
-  coverUrl?: string
+  artist: { display_name: string }
+  duration_seconds: number
+  audio_url: string
+  cover_url?: string
   plays?: number
-  uploadedAt?: string
+  created_at: string
 }
 
-interface TrackListProps {
+export interface TrackListProps {
   tracks: Track[]
   currentTrack?: Track | null
   isPlaying?: boolean
@@ -47,10 +47,11 @@ export function TrackList({
   return (
     <div className="space-y-2">
       {tracks.map((track, index) => {
+        console.log("track: ", track)
         const isCurrentTrack = currentTrack?.id === track.id
 
         return (
-          <Card key={track.id} className={`hover:bg-muted/50 transition-colors ${isCurrentTrack ? "bg-muted" : ""}`}>
+          <Card key={track.id} className={`group hover:bg-muted/50 transition-colors ${isCurrentTrack ? "bg-muted" : ""}`}>
             <CardContent className="p-4">
               <div className="flex items-center gap-4">
                 {/* Track Number / Play Button */}
@@ -76,9 +77,9 @@ export function TrackList({
 
                 {/* Cover Art */}
                 <div className="w-12 h-12 bg-muted rounded-md flex items-center justify-center overflow-hidden">
-                  {track.coverUrl ? (
+                  {track.cover_url ? (
                     <img
-                      src={track.coverUrl || "/placeholder.svg"}
+                      src={track.cover_url || "/placeholder.svg"}
                       alt={track.title}
                       className="w-full h-full object-cover"
                     />
@@ -90,20 +91,20 @@ export function TrackList({
                 {/* Track Info */}
                 <div className="flex-1 min-w-0">
                   <div className={`font-medium truncate ${isCurrentTrack ? "text-accent" : ""}`}>{track.title}</div>
-                  {showArtist && <div className="text-sm text-muted-foreground truncate">{track.artist}</div>}
+                  {showArtist && <div className="text-sm text-muted-foreground truncate">{track.artist.display_name}</div>}
                 </div>
 
                 {/* Stats */}
                 <div className="hidden md:flex items-center gap-4 text-sm text-muted-foreground">
                   {track.plays && <span>{formatPlays(track.plays)} plays</span>}
-                  <span>{formatTime(track.duration)}</span>
+                  <span>{formatTime(track.duration_seconds)}</span>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                  {/* <Button variant="ghost" size="icon" className="h-8 w-8">
                     <Heart className="h-4 w-4" />
-                  </Button>
+                  </Button> */}
                   <Button variant="ghost" size="icon" className="h-8 w-8">
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>

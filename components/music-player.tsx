@@ -9,24 +9,17 @@ import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import { Slider } from "@/components/ui/slider"
 import { Play, Pause, SkipBack, SkipForward, Volume2, Heart, Shuffle, Repeat } from "lucide-react"
-
-interface Track {
-  id: string
-  title: string
-  artist: string
-  duration: number
-  audioUrl: string
-  coverUrl?: string
-}
+import { Track } from "@/components/track-list"
 
 interface MusicPlayerProps {
   track: Track | null
   playlist: Track[]
+  isPlaying: boolean
   onTrackChange?: (track: Track) => void
+  onTogglePlay: () => void
 }
 
-export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps) {
-  const [isPlaying, setIsPlaying] = useState(false)
+export function MusicPlayer({ track, playlist, isPlaying, onTrackChange, onTogglePlay }: MusicPlayerProps) {
   const [currentTime, setCurrentTime] = useState(0)
   const [volume, setVolume] = useState(75)
   const [isLiked, setIsLiked] = useState(false)
@@ -80,7 +73,7 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
       }
     }
     const handleEnded = () => {
-      setIsPlaying(false)
+      onTogglePlay()
       // Auto-play next track
       const currentIndex = playlist.findIndex((t) => t.id === track?.id)
       if (currentIndex < playlist.length - 1) {
@@ -95,7 +88,18 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
       audio.removeEventListener("timeupdate", updateTime)
       audio.removeEventListener("ended", handleEnded)
     }
-  }, [track, playlist, onTrackChange])
+  }, [track, playlist, onTrackChange, lastLoggedSecond, onTogglePlay])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    if (isPlaying) {
+      audio.play().catch((e) => console.error("Error playing audio:", e))
+    } else {
+      audio.pause()
+    }
+  }, [isPlaying, track]) // Re-run when play state or track changes
 
   useEffect(() => {
     if (audioRef.current) {
@@ -116,17 +120,12 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
       }
       if (track) recordFreePlay(track.id)
     }
-    if (isPlaying) {
-      audioRef.current.pause()
-    } else {
-      audioRef.current.play()
-    }
-    setIsPlaying(!isPlaying)
+    onTogglePlay()
   }
 
   const handleSeek = (value: number[]) => {
     if (audioRef.current && track) {
-      const newTime = (value[0] / 100) * track.duration
+      const newTime = (value[0] / 100) * track.duration_seconds
       audioRef.current.currentTime = newTime
       setCurrentTime(newTime)
     }
@@ -162,15 +161,15 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
 
   return (
     <>
-      <audio ref={audioRef} src={track.audioUrl} />
+      <audio ref={audioRef} src={track.audio_url} />
       <Card className="fixed bottom-0 left-0 right-0 p-4 bg-card/95 backdrop-blur-sm border-t">
         <div className="flex items-center gap-4">
           {/* Track Info */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-12 h-12 bg-muted rounded-md flex items-center justify-center">
-              {track.coverUrl ? (
+              {track.cover_url ? (
                 <img
-                  src={track.coverUrl || "/placeholder.svg"}
+                  src={track.cover_url || "/placeholder.svg"}
                   alt={track.title}
                   className="w-full h-full object-cover rounded-md"
                 />
@@ -180,7 +179,7 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
             </div>
             <div className="min-w-0">
               <div className="font-medium truncate">{track.title}</div>
-              <div className="text-sm text-muted-foreground truncate">{track.artist}</div>
+              <div className="text-sm text-muted-foreground truncate">{track.artist.display_name}</div>
             </div>
             <Button variant="ghost" size="icon" onClick={() => setIsLiked(!isLiked)}>
               <Heart className={`h-4 w-4 ${isLiked ? "fill-accent text-accent" : ""}`} />
@@ -219,13 +218,13 @@ export function MusicPlayer({ track, playlist, onTrackChange }: MusicPlayerProps
             <div className="flex items-center gap-2 w-full">
               <span className="text-xs text-muted-foreground">{formatTime(currentTime)}</span>
               <Slider
-                value={[track.duration > 0 ? (currentTime / track.duration) * 100 : 0]}
+                value={[track.duration_seconds > 0 ? (currentTime / track.duration_seconds) * 100 : 0]}
                 onValueChange={handleSeek}
                 className="flex-1"
                 max={100}
                 step={1}
               />
-              <span className="text-xs text-muted-foreground">{formatTime(track.duration)}</span>
+              <span className="text-xs text-muted-foreground">{formatTime(track.duration_seconds)}</span>
             </div>
           </div>
 

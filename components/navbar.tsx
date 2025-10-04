@@ -16,6 +16,28 @@ export function Navbar() {
     [key: string]: any
   }
   const [user, setUser] = useState<SupabaseUser | null>(null)
+    const [userType, setUserType] = useState<string | null>(null)
+
+  useEffect(() => {
+    const checkUserType = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("user_type")
+          .eq("id", session.user.id)
+          .single()
+        setUserType(profile?.user_type || null)
+      } else {
+        setUserType(null)
+      }
+    }
+
+    checkUserType()
+    const { data: authListener } = supabase.auth.onAuthStateChange(checkUserType)
+    return () => authListener.subscription.unsubscribe()
+  }, [])
+
 
   useEffect(() => {
     const getUser = async () => {
@@ -53,9 +75,11 @@ export function Navbar() {
             <Link href="/discover" className="text-muted-foreground hover:text-foreground transition-colors">
               Discover
             </Link>
-            <Link href="/upload" className="text-muted-foreground hover:text-foreground transition-colors">
+            {userType === "artist" && (
+            <Link href="/upload" className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">
               Upload
             </Link>
+          )}
             <Link href="/artists" className="text-muted-foreground hover:text-foreground transition-colors">
               Artists
             </Link>
